@@ -1,0 +1,102 @@
+# Log4j to Neon Postgres
+
+A minimal example that writes [Apache Log4j](https://logging.apache.org/log4j/2.x/) log events
+into a [Neon](https://neon.tech) Postgres table with the Log4j
+[JDBC appender](https://logging.apache.org/log4j/2.x/manual/appenders/database.html#JdbcAppender).
+
+Each log event becomes one row:
+
+| Column       | Type          | Source                    |
+|--------------|---------------|---------------------------|
+| `event_time` | `TIMESTAMPTZ` | event timestamp           |
+| `level`      | `TEXT`        | `%level`                  |
+| `logger`     | `TEXT`        | `%logger`                 |
+| `thread`     | `TEXT`        | `%thread`                 |
+| `message`    | `TEXT`        | `%message`                |
+| `exception`  | `TEXT`        | `%ex{full}`, empty if none |
+
+## Requirements
+
+- Java 17 or later
+- Maven 3.9 or later
+- A Neon project (the Free plan is enough)
+
+## 1. Create the table
+
+Open the SQL Editor of your Neon project and run [`schema.sql`](schema.sql),
+or run it with `psql`:
+
+```shell
+psql "postgresql://<user>:<password>@<endpoint>.neon.tech/neondb?sslmode=require" -f schema.sql
+```
+
+## 2. Set the connection details
+
+Take the host, database, user and password from **Connect** in the Neon console.
+They are read from environment variables, so no credentials are stored in the repository.
+
+```shell
+export NEON_JDBC_URL="jdbc:postgresql://<endpoint>.neon.tech/neondb?sslmode=require"
+export NEON_USER="<user>"
+export NEON_PASSWORD="<password>"
+```
+
+## 3. Run
+
+```shell
+mvn compile exec:java
+```
+
+The application logs four events, one of them with an exception.
+
+## 4. Query the logs
+
+```sql
+SELECT event_time, level, logger, message
+FROM logs
+ORDER BY event_time DESC
+LIMIT 20;
+```
+
+```text
+         event_time         | level |   logger    |              message
+----------------------------+-------+-------------+------------------------------------
+ 2026-12-17 06:31:58.762+00 | INFO  | example.App | Application finished
+ 2026-12-17 06:31:55.664+00 | ERROR | example.App | Could not parse the order quantity
+ 2026-12-17 06:31:52.488+00 | WARN  | example.App | Disk usage at 91 percent
+ 2026-12-17 06:31:48.942+00 | INFO  | example.App | Application started
+```
+
+Only the events that carry a stack trace:
+
+```sql
+SELECT event_time, message, exception
+FROM logs
+WHERE exception <> ''
+ORDER BY event_time DESC;
+```
+
+## How it works
+
+The whole integration is the `JDBC` appender in
+[`src/main/resources/log4j2.xml`](src/main/resources/log4j2.xml):
+
+```xml
+<JDBC name="NEON" tableName="logs">
+  <DriverManager connectionString="${env:NEON_JDBC_URL}"
+                 userName="${env:NEON_USER}"
+                 password="${env:NEON_PASSWORD}"/>
+  <ColumnMapping name="event_time" columnType="java.sql.Timestamp"/>
+  <ColumnMapping name="level" pattern="%level"/>
+  <ColumnMapping name="logger" pattern="%logger"/>
+  <ColumnMapping name="thread" pattern="%thread"/>
+  <ColumnMapping name="message" pattern="%message"/>
+  <ColumnMapping name="exception" pattern="%ex{full}"/>
+</JDBC>
+```
+
+The application code only uses the Log4j API. Nothing in it knows about the database.
+
+## License
+
+[Apache License 2.0](LICENSE)
