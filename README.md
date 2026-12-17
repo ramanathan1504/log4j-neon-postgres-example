@@ -102,6 +102,25 @@ open in a pool, so only the first log event pays for the TLS connection to Neon.
 The plain `DriverManager` connection source also works, but it opens a new connection
 for every event.
 
+## Tested with
+
+| Component         | Version                         |
+|-------------------|---------------------------------|
+| Neon Postgres     | PostgreSQL 18.7, pooled endpoint |
+| Apache Log4j      | 2.26.1                          |
+| PostgreSQL driver | 42.7.14                         |
+| Java              | 17                              |
+
+To test it yourself, follow steps 1 to 4 above: after one run the `logs` table holds
+four new rows, and the `ERROR` row carries the full stack trace in `exception`.
+
+Time per log event, measured from a client in India against a Neon project in `us-east-2`:
+
+| Connection source | First event | Each later event |
+|-------------------|-------------|------------------|
+| `DriverManager`   | about 3.5 s | about 3 s        |
+| `PoolingDriver`   | about 3.5 s | about 0.8 s      |
+
 ## License
 
 [Apache License 2.0](LICENSE)
