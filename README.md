@@ -61,10 +61,10 @@ LIMIT 20;
 ```text
          event_time         | level |   logger    |              message
 ----------------------------+-------+-------------+------------------------------------
- 2026-12-17 06:31:58.762+00 | INFO  | example.App | Application finished
- 2026-12-17 06:31:55.664+00 | ERROR | example.App | Could not parse the order quantity
- 2026-12-17 06:31:52.488+00 | WARN  | example.App | Disk usage at 91 percent
- 2026-12-17 06:31:48.942+00 | INFO  | example.App | Application started
+ 2026-12-17 06:39:20.747+00 | INFO  | example.App | Application finished
+ 2026-12-17 06:39:19.948+00 | ERROR | example.App | Could not parse the order quantity
+ 2026-12-17 06:39:19.187+00 | WARN  | example.App | Disk usage at 91 percent
+ 2026-12-17 06:39:15.682+00 | INFO  | example.App | Application started
 ```
 
 Only the events that carry a stack trace:
@@ -83,7 +83,7 @@ The whole integration is the `JDBC` appender in
 
 ```xml
 <JDBC name="NEON" tableName="logs">
-  <DriverManager connectionString="${env:NEON_JDBC_URL}"
+  <PoolingDriver connectionString="${env:NEON_JDBC_URL}"
                  userName="${env:NEON_USER}"
                  password="${env:NEON_PASSWORD}"/>
   <ColumnMapping name="event_time" columnType="java.sql.Timestamp"/>
@@ -96,6 +96,11 @@ The whole integration is the `JDBC` appender in
 ```
 
 The application code only uses the Log4j API. Nothing in it knows about the database.
+
+`PoolingDriver` comes from the `log4j-jdbc-dbcp2` module and keeps the database connection
+open in a pool, so only the first log event pays for the TLS connection to Neon.
+The plain `DriverManager` connection source also works, but it opens a new connection
+for every event.
 
 ## License
 

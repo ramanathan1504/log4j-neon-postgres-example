@@ -7,7 +7,7 @@
       <PatternLayout pattern="%d{ISO8601} %-5p [%t] %c - %m%n"/>
     </Console>
     <JDBC name="NEON" tableName="logs">
-      <DriverManager connectionString="${env:NEON_JDBC_URL}"
+      <PoolingDriver connectionString="${env:NEON_JDBC_URL}"
                      userName="${env:NEON_USER}"
                      password="${env:NEON_PASSWORD}"/>
       <ColumnMapping name="event_time" columnType="java.sql.Timestamp"/>
