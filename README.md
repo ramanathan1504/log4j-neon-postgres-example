@@ -114,12 +114,45 @@ for every event.
 To test it yourself, follow steps 1 to 4 above: after one run the `logs` table holds
 four new rows, and the `ERROR` row carries the full stack trace in `exception`.
 
-Time per log event, measured from a client in India against a Neon project in `us-east-2`:
+## Batching and scale-to-zero
 
-| Connection source | First event | Each later event |
-|-------------------|-------------|------------------|
-| `DriverManager`   | about 3.5 s | about 3 s        |
-| `PoolingDriver`   | about 3.5 s | about 0.8 s      |
+Measured from a client in India against a Neon Free plan project in `us-east-2`.
+
+### Pooling and batch inserts
+
+20 log events per run:
+
+| Configuration                      | Per event (median) | 20 events in total | Connections opened |
+|------------------------------------|--------------------|--------------------|--------------------|
+| `DriverManager`                    | 3152 ms            | 71.5 s             | 20                 |
+| `PoolingDriver` (this example)     | 796 ms             | 19.1 s             | 1                  |
+| `PoolingDriver`, `bufferSize="20"` | 0 ms               | 3.9 s              | 1                  |
+
+The connections were counted from the PostgreSQL driver's own log.
+
+To write events in batches, add `bufferSize` to the appender:
+
+```xml
+<JDBC name="NEON" tableName="logs" bufferSize="20">
+```
+
+Log4j then holds up to 20 events in memory and inserts them as one batch,
+and flushes what is left when the application shuts down.
+Events still in the buffer are lost if the JVM is killed before a flush,
+which is why this example leaves batching off.
+
+### Scale-to-zero
+
+One event, 400 seconds without any activity, then two more events:
+
+| Configuration   | Before idle | First event after idle | Second event after idle | Connections opened |
+|-----------------|-------------|------------------------|-------------------------|--------------------|
+| `PoolingDriver` | 3329 ms     | 4837 ms                | 762 ms                  | 2                  |
+| `DriverManager` | 3507 ms     | 4968 ms                | 3142 ms                 | 3                  |
+
+No event was lost and no error was logged. The pooled connection did not survive
+the idle period, and the pool opened a new one on its own. The first event after
+the idle period took about 1.5 s longer than a normal new connection.
 
 ## License
 
